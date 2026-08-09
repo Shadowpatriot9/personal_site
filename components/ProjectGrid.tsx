@@ -13,6 +13,34 @@ const formatDate = (value?: string | Date | null) => {
   return date.toLocaleDateString('en-US', { month: 'short', year: 'numeric' });
 };
 
+/**
+ * A card only ever links to a page on this site. Route values reach here from
+ * the project store and, in the editor preview, straight from the form fields
+ * — neither is a trustworthy source for a URL, and a `javascript:` value would
+ * otherwise land in an anchor href.
+ *
+ * Rather than pattern-matching the input, resolve it against a throwaway base
+ * and keep it only if it still belongs to that origin. That rejects other
+ * schemes (`javascript:`, `data:`) and any host-bearing form (`//evil`,
+ * `https://evil`, and `/\evil`, which URL parsing folds into `//`). The value
+ * handed back is rebuilt from the parsed components, never the raw input.
+ */
+const LOCAL_BASE = 'https://project-card.invalid';
+
+const samePagePath = (value?: string | null): string | null => {
+  if (typeof value !== 'string') return null;
+  const trimmed = value.trim();
+  // Site paths only — a bare fragment or relative name is not a card target.
+  if (!trimmed.startsWith('/')) return null;
+  try {
+    const parsed = new URL(trimmed, LOCAL_BASE);
+    if (parsed.origin !== LOCAL_BASE) return null;
+    return `${parsed.pathname}${parsed.search}${parsed.hash}`;
+  } catch {
+    return null;
+  }
+};
+
 const ProjectCardContent = ({ project }: { project: Project }) => {
   const status = project?.status || 'Unknown';
   const technologies = Array.isArray(project?.technology) ? project.technology : [];
@@ -56,11 +84,17 @@ const ProjectCardContent = ({ project }: { project: Project }) => {
 export const ProjectCard = ({
   project,
   previewMode = false,
+  index = 0,
 }: {
   project: Project;
   previewMode?: boolean;
+  /** Position in the grid — drives the entrance stagger. */
+  index?: number;
 }) => {
-  const route = project?.route || project?.path || (project?.id ? `/projects/${project.id}` : '#');
+  const route =
+    samePagePath(project?.route) ||
+    samePagePath(project?.path) ||
+    (project?.id ? `/projects/${encodeURIComponent(project.id)}` : '#');
 
   const handleClick = () => {
     if (previewMode) return;
@@ -76,8 +110,11 @@ export const ProjectCard = ({
     return <div style={{ height: '100%' }}>{card}</div>;
   }
 
+  // Cap the stagger so a long catalog still finishes arriving promptly.
+  const style = { height: '100%', '--card-index': Math.min(index, 7) } as React.CSSProperties;
+
   return (
-    <Link href={route} style={{ height: '100%' }} onClick={handleClick}>
+    <Link href={route} style={style} onClick={handleClick}>
       {card}
     </Link>
   );
@@ -165,8 +202,8 @@ const ProjectGrid = ({
 
   return (
     <div className="projects-grid">
-      {projects.map((project) => (
-        <ProjectCard key={project.id || project.route} project={project} />
+      {projects.map((project, index) => (
+        <ProjectCard key={project.id || project.route} project={project} index={index} />
       ))}
     </div>
   );

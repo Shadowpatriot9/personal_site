@@ -60,6 +60,10 @@ const Nav = ({ projectsLabel = 'Projects', contactLabel = 'Contact' }: NavProps)
           </Link>
         </div>
       </div>
+
+      {/* Reading progress. Driven entirely by the CSS scroll timeline — no
+          scroll listener, no work on the main thread. */}
+      <span className="site-nav__progress" aria-hidden="true" />
     </nav>
   );
 };

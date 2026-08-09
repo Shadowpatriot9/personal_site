@@ -48,6 +48,8 @@ const SubPage = ({
       <a href="#main-content" className="skip-link">
         Skip to content
       </a>
+      {/* Soft wash behind the top of the page — purely decorative. */}
+      <div className="page-art" aria-hidden="true" />
       <Nav projectsLabel={projectsLabel} contactLabel={contactLabel} />
 
       <main role="main" id="main-content">

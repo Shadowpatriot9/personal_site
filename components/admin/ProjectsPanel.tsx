@@ -264,11 +264,13 @@ const ProjectsPanel = ({
             )}
           </div>
         ) : (
-          filteredProjects.map((project) => {
+          filteredProjects.map((project, index) => {
             const projectId = project._id as string;
             return (
               <article
                 key={projectId}
+                // Capped so a long catalog still finishes arriving promptly.
+                style={{ '--row-index': Math.min(index, 9) } as React.CSSProperties}
                 className={`project-row${project.published ? '' : ' is-draft'}${
                   draggedId === projectId ? ' is-dragging' : ''
                 }${dropTargetId === projectId ? ' is-drop-target' : ''}`}
