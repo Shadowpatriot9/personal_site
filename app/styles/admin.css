@@ -4,10 +4,41 @@
 /**************************************/
 
 .admin-shell {
+  position: relative;
   min-height: 100dvh;
   background-color: var(--color-background);
   color: var(--color-text);
   font-family: var(--font-body);
+}
+
+/* Wash and hairline grid behind the masthead — the same motif as the
+   sign-in screen, so the two halves of the admin read as one place. */
+.admin-art {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 360px;
+  z-index: 0;
+  pointer-events: none;
+  background: radial-gradient(
+    64rem 24rem at 50% -18%,
+    color-mix(in srgb, var(--color-text) 5%, transparent),
+    transparent 70%
+  );
+}
+
+.admin-art::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background-image: radial-gradient(
+    color-mix(in srgb, var(--color-text) 5%, transparent) 1px,
+    transparent 1px
+  );
+  background-size: 22px 22px;
+  mask-image: radial-gradient(38rem 16rem at 50% 4%, #000, transparent 74%);
+  -webkit-mask-image: radial-gradient(38rem 16rem at 50% 4%, #000, transparent 74%);
 }
 
 /**************************************/
@@ -125,6 +156,15 @@
   font-family: var(--font-body);
 }
 
+/* Set by the pre-paint probe in app/admin/page.tsx, and cleared as soon as
+   React hydrates: it keeps the prerendered form from flashing past an admin
+   who is already signed in. The background still paints, so the page never
+   looks broken if hydration is slow. */
+:root[data-admin-auth='1'] .admin-login-card,
+:root[data-admin-auth='1'] .admin-login__bg {
+  visibility: hidden;
+}
+
 /* Restrained neutral highlight behind the card. */
 .admin-login__bg {
   position: absolute;
@@ -160,6 +200,18 @@
   border-radius: var(--radius);
   box-shadow: var(--shadow-2);
   padding: 2.5rem;
+  animation: login-in 0.42s var(--ease-out) backwards;
+}
+
+@keyframes login-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.99);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
 }
 
 .admin-login-badge {
@@ -345,30 +397,108 @@
 }
 
 /**************************************/
+/* Section tab rail                    */
+/* Anchored to the header on the same  */
+/* column as the content, so switching */
+/* views reads as navigation rather    */
+/* than as a control floating on top.  */
+/**************************************/
+
+.admin-tabs__inner {
+  max-width: 880px;
+  margin: 0 auto;
+  padding: 0 24px;
+  display: flex;
+}
+
+.admin-tab {
+  position: relative;
+  padding: 0 2px 11px;
+  margin-right: 24px;
+  border: none;
+  background: none;
+  font-family: inherit;
+  font-size: 0.92rem;
+  font-weight: 500;
+  color: var(--color-textSecondary);
+  cursor: pointer;
+  transition: color 0.18s ease;
+}
+
+/* Underline wipes in from the left as the section becomes current. */
+.admin-tab::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 2px;
+  border-radius: 2px 2px 0 0;
+  background: var(--color-text);
+  transform: scaleX(0);
+  transform-origin: left center;
+  transition: transform 0.26s var(--ease-out);
+}
+
+.admin-tab:hover {
+  color: var(--color-text);
+}
+
+.admin-tab[aria-selected='true'] {
+  color: var(--color-text);
+}
+
+.admin-tab[aria-selected='true']::after {
+  transform: scaleX(1);
+}
+
+.admin-tab:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+/**************************************/
 /* Main layout                         */
 /**************************************/
 
 .admin-main {
+  position: relative;
+  z-index: 1;
   max-width: 880px;
   margin: 0 auto;
   padding: 40px 24px 88px;
+}
+
+/* The active section's panel. Keyed on the view in the markup, so switching
+   sections remounts it and replays this entrance. */
+.admin-view {
   display: flex;
   flex-direction: column;
   gap: 22px;
+  animation: admin-view-in 0.3s var(--ease-out) backwards;
 }
 
-/* Projects / Site view switcher */
-.admin-view-tabs {
-  align-self: flex-start;
+@keyframes admin-view-in {
+  from {
+    opacity: 0;
+    transform: translateY(7px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
 }
 
-/* Title, quiet counts, and the one primary action — no stats dashboard. */
+/* Masthead: title, quiet counts, and the one primary action — no stats
+   dashboard. A hairline closes it off from the toolbar below. */
 .admin-head {
   display: flex;
   align-items: flex-end;
   justify-content: space-between;
   gap: 16px;
-  margin-bottom: 4px;
+  padding-bottom: 20px;
+  border-bottom: 1px solid var(--color-border);
 }
 
 .admin-head h1 {
@@ -551,6 +681,20 @@
   padding: 12px 18px 12px 8px;
   border-bottom: 1px solid color-mix(in srgb, var(--color-text) 7%, transparent);
   transition: background 0.15s ease, opacity 0.15s ease;
+  /* Transform only: the panel above owns the fade, and animating opacity here
+     would outrank the .is-dragging dim. `backwards` leaves no residual
+     transform once the row has landed. */
+  animation: row-in 0.42s var(--ease-out) backwards;
+  animation-delay: calc(var(--row-index, 0) * 26ms);
+}
+
+@keyframes row-in {
+  from {
+    transform: translateY(7px);
+  }
+  to {
+    transform: translateY(0);
+  }
 }
 
 .project-row:last-child {
@@ -853,6 +997,10 @@
 
 @media (max-width: 720px) {
   .admin-topbar__inner {
+    padding: 0 16px;
+  }
+
+  .admin-tabs__inner {
     padding: 0 16px;
   }
 
@@ -1951,7 +2099,10 @@
 @media (prefers-reduced-motion: reduce) {
   .toast,
   .skeleton-row,
-  .cropper-overlay {
+  .cropper-overlay,
+  .admin-login-card,
+  .admin-view,
+  .project-row {
     animation: none;
   }
 }

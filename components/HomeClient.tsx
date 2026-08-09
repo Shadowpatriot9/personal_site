@@ -37,10 +37,14 @@ function HomeClient({
       <a href="#main-content" className="skip-link">
         Skip to content
       </a>
+      {/* Soft wash behind the top of the page — purely decorative. */}
+      <div className="page-art" aria-hidden="true" />
       <Nav projectsLabel={content.projectsHeading} contactLabel={content.contactHeading} />
 
       <main className="main1" id="main-content" role="main">
-        <section className="section1 reveal" id="about" aria-labelledby="about-heading">
+        {/* The three intro lines carry their own staggered entrance, so this
+            section deliberately has no .reveal of its own. */}
+        <section className="section1" id="about" aria-labelledby="about-heading">
           <h1 className="intro-name" id="about-heading">
             {content.name}
           </h1>

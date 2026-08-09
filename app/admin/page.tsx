@@ -1,9 +1,8 @@
 'use client';
 
 import '../styles/admin.css';
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
-import { useTheme } from '@/contexts/ThemeContext';
 import ThemeSwitcher from '@/components/ThemeSwitcher';
 import ProjectsPanel from '@/components/admin/ProjectsPanel';
 import ProjectEditor from '@/components/admin/ProjectEditor';
@@ -16,6 +15,27 @@ import logger from '@/lib/logger';
 import apiClient from '@/lib/apiClient';
 
 const STORAGE_KEY = 'adminToken';
+
+/** Runs before paint on the client; degrades to useEffect during SSR. */
+const useIsomorphicLayoutEffect = typeof window === 'undefined' ? useEffect : useLayoutEffect;
+
+/**
+ * /admin is prerendered with the sign-in form in the HTML, so it paints
+ * immediately instead of showing a holding screen first. That HTML paints long
+ * before React hydrates, though, which would flash the form at an admin who is
+ * already signed in. This runs synchronously while the document is still
+ * parsing — ahead of any paint — and marks the document so CSS can keep the
+ * form hidden for that one case. The marker is cleared the moment React takes
+ * over, so signing out still reveals the form.
+ */
+const AUTH_PROBE = `try{if(localStorage.getItem('${STORAGE_KEY}'))document.documentElement.dataset.adminAuth='1'}catch(e){}`;
+
+const TABS = [
+  { id: 'projects', label: 'Projects' },
+  { id: 'site', label: 'Site' },
+] as const;
+
+type AdminView = (typeof TABS)[number]['id'];
 
 const mapProjectOrder = (projects: AdminProject[]): AdminProject[] =>
   projects.map((project, index) => ({
@@ -65,7 +85,18 @@ const AdminWorkspace = ({
   const { toast } = useToast();
   const [editing, setEditing] = useState<EditorState>(null);
   const [isSaving, setIsSaving] = useState(false);
-  const [view, setView] = useState<'projects' | 'site'>('projects');
+  const [view, setView] = useState<AdminView>('projects');
+
+  // Roving focus across the tab rail, per the tablist keyboard pattern.
+  const handleTabKeyDown = (event: React.KeyboardEvent<HTMLButtonElement>) => {
+    const offset = event.key === 'ArrowRight' ? 1 : event.key === 'ArrowLeft' ? -1 : 0;
+    if (!offset) return;
+    event.preventDefault();
+    const index = TABS.findIndex((tab) => tab.id === view);
+    const next = TABS[(index + offset + TABS.length) % TABS.length];
+    setView(next.id);
+    document.getElementById(`admin-tab-${next.id}`)?.focus();
+  };
 
   // One quiet line of counts under the title, instead of a stats dashboard.
   const summary = useMemo(() => {
@@ -127,6 +158,9 @@ const AdminWorkspace = ({
 
   return (
     <div className="admin-shell">
+      {/* Same wash-and-grid motif as the sign-in screen. */}
+      <div className="admin-art" aria-hidden="true" />
+
       <header className="admin-topbar">
         <div className="admin-topbar__inner">
           <div className="admin-topbar__brand">
@@ -148,24 +182,40 @@ const AdminWorkspace = ({
             </button>
           </div>
         </div>
+
+        {/* An underlined rail anchored to the header, rather than a pill
+            floating over the content. */}
+        <div className="admin-tabs">
+          <div className="admin-tabs__inner" role="tablist" aria-label="Admin sections">
+            {TABS.map((tab) => (
+              <button
+                key={tab.id}
+                type="button"
+                role="tab"
+                id={`admin-tab-${tab.id}`}
+                className="admin-tab"
+                aria-selected={view === tab.id}
+                aria-controls={`admin-panel-${tab.id}`}
+                tabIndex={view === tab.id ? 0 : -1}
+                onClick={() => setView(tab.id)}
+                onKeyDown={handleTabKeyDown}
+              >
+                {tab.label}
+              </button>
+            ))}
+          </div>
+        </div>
       </header>
 
       <main className="admin-main">
-        <div className="segmented admin-view-tabs" role="group" aria-label="Admin sections">
-          <button
-            type="button"
-            aria-pressed={view === 'projects'}
-            onClick={() => setView('projects')}
-          >
-            Projects
-          </button>
-          <button type="button" aria-pressed={view === 'site'} onClick={() => setView('site')}>
-            Site
-          </button>
-        </div>
-
         {view === 'projects' ? (
-          <>
+          <div
+            key="projects"
+            className="admin-view"
+            role="tabpanel"
+            id="admin-panel-projects"
+            aria-labelledby="admin-tab-projects"
+          >
             <div className="admin-head">
               <div className="admin-head__text">
                 <h1>Projects</h1>
@@ -194,9 +244,15 @@ const AdminWorkspace = ({
               onTogglePublish={onTogglePublish}
               onReorder={onReorder}
             />
-          </>
+          </div>
         ) : (
-          <>
+          <div
+            key="site"
+            className="admin-view"
+            role="tabpanel"
+            id="admin-panel-site"
+            aria-labelledby="admin-tab-site"
+          >
             <div className="admin-head">
               <div className="admin-head__text">
                 <h1>Site</h1>
@@ -205,7 +261,7 @@ const AdminWorkspace = ({
             </div>
 
             <SitePanel content={siteContent} saving={siteSaving} onSave={onSaveSite} />
-          </>
+          </div>
         )}
       </main>
     </div>
@@ -213,7 +269,6 @@ const AdminWorkspace = ({
 };
 
 const AdminPage = () => {
-  const { theme } = useTheme();
   const [token, setToken] = useState('');
   const [projects, setProjects] = useState<AdminProject[]>([]);
   const [loading, setLoading] = useState(false);
@@ -222,12 +277,16 @@ const AdminPage = () => {
   const [siteSaving, setSiteSaving] = useState(false);
   const [loginError, setLoginError] = useState<string | null>(null);
   const [isAuthenticating, setIsAuthenticating] = useState(false);
-  const [ready, setReady] = useState(false);
 
-  // Hydrate token from storage after mount (avoids SSR mismatch).
-  useEffect(() => {
+  // /admin renders the sign-in form on the very first frame — no holding
+  // screen in front of it. The stored token can only be read on the client, so
+  // it is picked up here. On a client-side navigation this layout effect runs
+  // before the browser paints, so the swap to the workspace is invisible; on a
+  // hard load, AUTH_PROBE above covers the window before hydration.
+  useIsomorphicLayoutEffect(() => {
     setToken(window.localStorage.getItem(STORAGE_KEY) || '');
-    setReady(true);
+    // React owns what is on screen from here on.
+    delete document.documentElement.dataset.adminAuth;
   }, []);
 
   const isAuthenticated = Boolean(token);
@@ -391,13 +450,13 @@ const AdminPage = () => {
     [authHeaders],
   );
 
-  // Avoid a flash of the login form before storage hydration.
-  if (!ready) {
-    return <div className="admin-login" style={{ background: theme.background }} />;
-  }
-
   if (!isAuthenticated) {
-    return <AdminLogin onLogin={handleLogin} error={loginError} isSubmitting={isAuthenticating} />;
+    return (
+      <>
+        <script dangerouslySetInnerHTML={{ __html: AUTH_PROBE }} />
+        <AdminLogin onLogin={handleLogin} error={loginError} isSubmitting={isAuthenticating} />
+      </>
+    );
   }
 
   return (

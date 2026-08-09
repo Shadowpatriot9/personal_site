@@ -56,9 +56,12 @@ const ProjectCardContent = ({ project }: { project: Project }) => {
 export const ProjectCard = ({
   project,
   previewMode = false,
+  index = 0,
 }: {
   project: Project;
   previewMode?: boolean;
+  /** Position in the grid — drives the entrance stagger. */
+  index?: number;
 }) => {
   const route = project?.route || project?.path || (project?.id ? `/projects/${project.id}` : '#');
 
@@ -76,8 +79,11 @@ export const ProjectCard = ({
     return <div style={{ height: '100%' }}>{card}</div>;
   }
 
+  // Cap the stagger so a long catalog still finishes arriving promptly.
+  const style = { height: '100%', '--card-index': Math.min(index, 7) } as React.CSSProperties;
+
   return (
-    <Link href={route} style={{ height: '100%' }} onClick={handleClick}>
+    <Link href={route} style={style} onClick={handleClick}>
       {card}
     </Link>
   );
@@ -165,8 +171,8 @@ const ProjectGrid = ({
 
   return (
     <div className="projects-grid">
-      {projects.map((project) => (
-        <ProjectCard key={project.id || project.route} project={project} />
+      {projects.map((project, index) => (
+        <ProjectCard key={project.id || project.route} project={project} index={index} />
       ))}
     </div>
   );

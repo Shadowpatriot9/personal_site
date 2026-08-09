@@ -159,6 +159,7 @@ a.footer-admin:focus-visible {
 }
 
 .site-nav__link {
+    position: relative;
     display: inline-flex;
     align-items: center;
     padding: 0 10px;
@@ -167,12 +168,65 @@ a.footer-admin:focus-visible {
     transition: color 0.2s ease;
 }
 
+/* Hairline that wipes in from the left on hover. */
+.site-nav__link::after {
+    content: '';
+    position: absolute;
+    left: 10px;
+    right: 10px;
+    bottom: 13px;
+    height: 1px;
+    background: currentColor;
+    transform: scaleX(0);
+    transform-origin: left center;
+    transition: transform 0.28s var(--ease-out);
+}
+
+.site-nav__link:hover::after {
+    transform: scaleX(1);
+}
+
 .site-nav__right .site-nav__link:last-child {
     margin-right: -10px;
 }
 
 .site-nav__link:hover {
     color: var(--color-text);
+}
+
+/* Reading progress along the bottom edge of the bar. Driven by the scroll
+   timeline where supported, so it costs no JS and stays off the main thread;
+   browsers without it simply never paint the line. */
+.site-nav__progress {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: -1px;
+    height: 2px;
+    transform: scaleX(0);
+    transform-origin: left center;
+    background: linear-gradient(
+        90deg,
+        color-mix(in srgb, var(--color-primary) 45%, transparent),
+        var(--color-primary)
+    );
+    pointer-events: none;
+}
+
+@supports (animation-timeline: scroll()) {
+    .site-nav__progress {
+        animation: nav-progress linear both;
+        animation-timeline: scroll(root block);
+    }
+}
+
+@keyframes nav-progress {
+    from {
+        transform: scaleX(0);
+    }
+    to {
+        transform: scaleX(1);
+    }
 }
 
 .theme-toggle {
@@ -186,7 +240,7 @@ a.footer-admin:focus-visible {
     background: transparent;
     color: var(--color-text);
     cursor: pointer;
-    transition: background 0.2s ease, border-color 0.2s ease;
+    transition: background 0.2s ease, border-color 0.2s ease, transform 0.18s var(--ease-out);
 }
 
 .theme-toggle:hover {
@@ -194,11 +248,41 @@ a.footer-admin:focus-visible {
     border-color: color-mix(in srgb, var(--color-text) 20%, var(--color-border));
 }
 
+.theme-toggle:active {
+    transform: scale(0.92);
+}
+
 /**************************************/
 /* Layout                              */
 /**************************************/
 
+/* Page shells own the stacking context for the ambient art beneath them. */
+#body1,
+.subpage {
+    position: relative;
+}
+
+/* Ambient art: a single soft wash mixed from the text colour, so it reads
+   correctly in both themes without introducing a token. One painted layer,
+   no blur filters, no repaint on scroll. */
+.page-art {
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 520px;
+    z-index: 0;
+    pointer-events: none;
+    background: radial-gradient(
+        58rem 26rem at 50% -16%,
+        color-mix(in srgb, var(--color-text) 6%, transparent),
+        transparent 70%
+    );
+}
+
 .main1 {
+    position: relative;
+    z-index: 1;
     max-width: var(--content-width);
     margin: 0 auto;
     padding: 56px 24px 72px;
@@ -227,6 +311,28 @@ a.footer-admin:focus-visible {
 /**************************************/
 /* Intro                               */
 /**************************************/
+
+/* The three intro lines rise in sequence instead of the block moving as one.
+   Scoped to .section1 so the admin's edit-in-place canvas, which reuses these
+   type classes, stays static. */
+.section1 .intro-name,
+.section1 .intro-tagline,
+.section1 .intro-note {
+    opacity: 0;
+    animation: reveal 0.62s var(--ease-out) forwards;
+}
+
+.section1 .intro-name {
+    animation-delay: 0.04s;
+}
+
+.section1 .intro-tagline {
+    animation-delay: 0.12s;
+}
+
+.section1 .intro-note {
+    animation-delay: 0.2s;
+}
 
 .intro-name {
     font-family: var(--font-display);
@@ -522,6 +628,24 @@ a.footer-admin:focus-visible {
     gap: 16px;
 }
 
+/* Cards settle in on a short stagger. --card-index is set inline by the grid
+   and capped there, so a long catalog never crawls in. Only the transform is
+   animated — the section's .reveal owns the fade, so the two never stack into
+   a muddy double-fade, and a card is never left invisible. */
+.projects-grid > * {
+    animation: card-rise 0.55s var(--ease-out) backwards;
+    animation-delay: calc(var(--card-index, 0) * 55ms + 0.1s);
+}
+
+@keyframes card-rise {
+    from {
+        transform: translateY(14px);
+    }
+    to {
+        transform: translateY(0);
+    }
+}
+
 .project-card {
     display: flex;
     flex-direction: column;
@@ -658,6 +782,8 @@ a:hover .project-card.has-cover .project-card__cover img {
 /**************************************/
 
 .footer1 {
+    position: relative;
+    z-index: 1;
     max-width: var(--content-width);
     margin: 0 auto;
     padding: 32px 24px 48px;
@@ -741,7 +867,11 @@ a:hover .project-card.has-cover .project-card__cover img {
     *::after {
         animation-duration: 0.001ms !important;
         animation-iteration-count: 1 !important;
+        /* Staggered entrances hold at opacity 0 until their delay elapses —
+           without this, reduced motion turns them into a blank flash. */
+        animation-delay: 0s !important;
         transition-duration: 0.001ms !important;
+        transition-delay: 0s !important;
     }
 }
 
