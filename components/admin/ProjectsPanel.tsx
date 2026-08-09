@@ -118,6 +118,12 @@ const ProjectsPanel = ({
 
   const isReorderDisabled = Boolean(searchTerm || publishFilter !== 'all' || sortBy !== 'order');
 
+  // The cover column only exists once something is actually in it.
+  const hasMedia = useMemo(
+    () => filteredProjects.some((project) => Boolean(project.image)),
+    [filteredProjects],
+  );
+
   const handleTogglePublish = async (projectId: string, next: boolean) => {
     try {
       await onTogglePublish(projectId, next);
@@ -209,6 +215,8 @@ const ProjectsPanel = ({
             <button
               key={filter.value}
               type="button"
+              // Reserves the bold width so selecting a filter shifts nothing.
+              data-label={filter.label}
               aria-pressed={publishFilter === filter.value}
               onClick={() => setPublishFilter(filter.value)}
             >
@@ -239,7 +247,7 @@ const ProjectsPanel = ({
         </p>
       )}
 
-      <div className="projects-list" role="list">
+      <div className={`projects-list${hasMedia ? ' projects-list--media' : ''}`} role="list">
         {loading ? (
           <>
             <div className="skeleton-row" />
@@ -299,14 +307,16 @@ const ProjectsPanel = ({
                   <DragIcon />
                 </button>
 
-                {project.image ? (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img className="row-thumb" src={project.image} alt="" />
-                ) : (
-                  <span className="row-tile" aria-hidden="true">
-                    {(project.title || '?').charAt(0)}
-                  </span>
-                )}
+                {/* A cover if there is one. Projects without one get an empty
+                    cell rather than a tile of their own initial, which only
+                    repeated the title sitting beside it. */}
+                {hasMedia &&
+                  (project.image ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img className="row-thumb" src={project.image} alt="" />
+                  ) : (
+                    <span className="row-thumb-empty" aria-hidden="true" />
+                  ))}
 
                 <div className="row-main">
                   {/* Stretched button: the whole row opens the editor. */}

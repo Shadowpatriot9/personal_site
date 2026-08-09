@@ -71,8 +71,11 @@ export default function RootLayout({
 }: {
   children: React.ReactNode;
 }) {
+  // /admin marks this element before hydration (see AUTH_PROBE) so a signed-in
+  // admin never sees the sign-in form flash past. Without this React reports that
+  // attribute as a mismatch it will not patch.
   return (
-    <html lang="en" className={`${sfPro.variable} ${sf2.variable}`}>
+    <html lang="en" className={`${sfPro.variable} ${sf2.variable}`} suppressHydrationWarning>
       <body>
         <ThemeProvider>{children}</ThemeProvider>
         <Analytics />

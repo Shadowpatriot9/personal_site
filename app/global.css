@@ -205,10 +205,12 @@ a.footer-admin:focus-visible {
     height: 2px;
     transform: scaleX(0);
     transform-origin: left center;
+    /* Ink rather than blue — white on dark, near-black on light — so the only
+       saturated thing in the chrome stays the links. */
     background: linear-gradient(
         90deg,
-        color-mix(in srgb, var(--color-primary) 45%, transparent),
-        var(--color-primary)
+        color-mix(in srgb, var(--color-text) 45%, transparent),
+        var(--color-text)
     );
     pointer-events: none;
 }

@@ -567,6 +567,7 @@ const ProjectEditor = ({
               <button
                 type="button"
                 role="tab"
+                data-label="Card"
                 aria-selected={previewTab === 'card'}
                 className={previewTab === 'card' ? 'is-active' : ''}
                 onClick={() => setPreviewTab('card')}
@@ -576,6 +577,7 @@ const ProjectEditor = ({
               <button
                 type="button"
                 role="tab"
+                data-label="Page"
                 aria-selected={previewTab === 'page'}
                 className={previewTab === 'page' ? 'is-active' : ''}
                 onClick={() => setPreviewTab('page')}

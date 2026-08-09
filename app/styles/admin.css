@@ -594,12 +594,12 @@
   box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-primary) 20%, transparent);
 }
 
-/* Segmented visibility filter */
+/* Visibility filter. Plain words carrying their state in weight and colour,
+   the way the rest of the site distinguishes things — not a segmented pill
+   sitting in its own tray. */
 .segmented {
   display: inline-flex;
-  padding: 3px;
-  background: var(--color-secondary);
-  border-radius: var(--radius-pill);
+  align-items: center;
   gap: 2px;
 }
 
@@ -608,13 +608,13 @@
   background: transparent;
   color: var(--color-textSecondary);
   font-family: inherit;
-  font-size: 0.84rem;
-  font-weight: 500;
-  padding: 0.42rem 0.9rem;
-  border-radius: var(--radius-pill);
+  font-size: 0.86rem;
+  font-weight: 400;
+  padding: 0.42rem 0.55rem;
+  border-radius: 7px;
   white-space: nowrap;
   cursor: pointer;
-  transition: background 0.18s ease, color 0.18s ease;
+  transition: color 0.18s ease;
 }
 
 .segmented button:hover {
@@ -622,9 +622,24 @@
 }
 
 .segmented button[aria-pressed='true'] {
-  background: var(--color-cardBg);
   color: var(--color-text);
-  box-shadow: var(--shadow-1);
+  font-weight: 600;
+}
+
+/* Each button is already as wide as its own bold label, so selecting one
+   thickens the word in place instead of nudging its neighbours along. */
+.segmented button::before {
+  content: attr(data-label);
+  display: block;
+  height: 0;
+  overflow: hidden;
+  font-weight: 600;
+  visibility: hidden;
+}
+
+.segmented button:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 1px;
 }
 
 /* Sort select — pill, same chevron treatment as the public site */
@@ -674,7 +689,7 @@
 .project-row {
   position: relative;
   display: grid;
-  grid-template-columns: 26px 44px minmax(0, 1fr) auto;
+  grid-template-columns: 26px minmax(0, 1fr) auto;
   align-items: center;
   gap: 13px;
   min-height: 68px;
@@ -697,6 +712,12 @@
   }
 }
 
+/* The cover column is opened only when at least one row has a cover, so a
+   catalog without images is not indented past an empty gutter. */
+.projects-list--media .project-row {
+  grid-template-columns: 26px 44px minmax(0, 1fr) auto;
+}
+
 .project-row:last-child {
   border-bottom: none;
 }
@@ -717,8 +738,7 @@
 
 /* Unpublished rows recede; the exception is labeled, not the norm. */
 .project-row.is-draft .row-title,
-.project-row.is-draft .row-thumb,
-.project-row.is-draft .row-tile {
+.project-row.is-draft .row-thumb {
   opacity: 0.5;
 }
 
@@ -771,21 +791,11 @@
   background: var(--color-secondary);
 }
 
-/* Letter tile when a project has no cover image. */
-.row-tile {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
+/* Holds the cover column open for rows that have no cover, so titles down the
+   list still line up. */
+.row-thumb-empty {
   width: 44px;
   height: 44px;
-  border-radius: 10px;
-  background: var(--color-secondary);
-  color: var(--color-textSecondary);
-  font-family: var(--font-display);
-  font-size: 1rem;
-  font-weight: 600;
-  text-transform: uppercase;
-  user-select: none;
 }
 
 .row-main {
@@ -918,10 +928,18 @@
   transition: transform 0.2s ease;
 }
 
+/* On reads as ink, not as a green SaaS toggle — the same bg-equals-text rule the
+   public site's buttons follow, so the switch is the only saturated thing the
+   admin never becomes. */
 .row-switch input:checked ~ .switch,
 .publish-toggle input:checked ~ .switch {
-  background: var(--color-success);
-  border-color: var(--color-success);
+  background: var(--color-text);
+  border-color: var(--color-text);
+}
+
+.row-switch input:checked ~ .switch::after,
+.publish-toggle input:checked ~ .switch::after {
+  background: var(--color-cardBg);
 }
 
 .row-switch input:checked ~ .switch::after,
@@ -1397,13 +1415,15 @@
   background: var(--color-textSecondary);
 }
 
+/* Live reads in ink rather than green — the public site dropped its coloured
+   status dot for the same reason, and this pill is the admin's echo of it. */
 .editor__status.is-live {
-  color: var(--color-success);
-  border-color: color-mix(in srgb, var(--color-success) 40%, var(--color-border));
+  color: var(--color-text);
+  border-color: color-mix(in srgb, var(--color-text) 28%, var(--color-border));
 }
 
 .editor__status.is-live .editor__status-dot {
-  background: var(--color-success);
+  background: var(--color-text);
 }
 
 .editor__dirty {
@@ -1501,19 +1521,18 @@
   justify-content: space-between;
 }
 
+/* Sentence case carried by weight, the way the public site labels its
+   sections — not a tracked all-caps eyebrow. */
 .editor__preview-title {
-  font-size: 0.72rem;
-  text-transform: uppercase;
-  letter-spacing: 0.09em;
+  font-size: 0.8rem;
   font-weight: 600;
   color: var(--color-textSecondary);
 }
 
+/* Same plain-words treatment as the visibility filter. */
 .preview-tabs {
   display: inline-flex;
-  padding: 3px;
-  background: var(--color-secondary);
-  border-radius: var(--radius-pill);
+  align-items: center;
   gap: 2px;
 }
 
@@ -1522,18 +1541,36 @@
   background: transparent;
   color: var(--color-textSecondary);
   font-family: inherit;
-  font-size: 0.8rem;
-  font-weight: 500;
-  padding: 0.34rem 0.85rem;
-  border-radius: var(--radius-pill);
+  font-size: 0.82rem;
+  font-weight: 400;
+  padding: 0.34rem 0.5rem;
+  border-radius: 7px;
   cursor: pointer;
-  transition: background 0.18s ease, color 0.18s ease;
+  transition: color 0.18s ease;
+}
+
+.preview-tabs button:hover {
+  color: var(--color-text);
 }
 
 .preview-tabs button.is-active {
-  background: var(--color-cardBg);
   color: var(--color-text);
-  box-shadow: var(--shadow-1);
+  font-weight: 600;
+}
+
+.preview-tabs button:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 1px;
+}
+
+/* Holds each word at its bold width so switching shifts nothing. */
+.preview-tabs button::before {
+  content: attr(data-label);
+  display: block;
+  height: 0;
+  overflow: hidden;
+  font-weight: 600;
+  visibility: hidden;
 }
 
 .editor__preview-canvas {
