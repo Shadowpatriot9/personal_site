@@ -14,16 +14,31 @@ const formatDate = (value?: string | Date | null) => {
 };
 
 /**
- * A card only ever links to a page on this site, so the href is constrained to
- * a same-origin absolute path: one leading slash, and nothing that could carry
- * a scheme (`javascript:`, `data:`) or a protocol-relative host (`//evil`).
- * Route values reach here from the project store and, in the editor preview,
- * straight from the form fields — neither is a trustworthy source for a URL.
+ * A card only ever links to a page on this site. Route values reach here from
+ * the project store and, in the editor preview, straight from the form fields
+ * — neither is a trustworthy source for a URL, and a `javascript:` value would
+ * otherwise land in an anchor href.
+ *
+ * Rather than pattern-matching the input, resolve it against a throwaway base
+ * and keep it only if it still belongs to that origin. That rejects other
+ * schemes (`javascript:`, `data:`) and any host-bearing form (`//evil`,
+ * `https://evil`, and `/\evil`, which URL parsing folds into `//`). The value
+ * handed back is rebuilt from the parsed components, never the raw input.
  */
+const LOCAL_BASE = 'https://project-card.invalid';
+
 const samePagePath = (value?: string | null): string | null => {
   if (typeof value !== 'string') return null;
   const trimmed = value.trim();
-  return /^\/(?!\/)[^\\]*$/.test(trimmed) ? trimmed : null;
+  // Site paths only — a bare fragment or relative name is not a card target.
+  if (!trimmed.startsWith('/')) return null;
+  try {
+    const parsed = new URL(trimmed, LOCAL_BASE);
+    if (parsed.origin !== LOCAL_BASE) return null;
+    return `${parsed.pathname}${parsed.search}${parsed.hash}`;
+  } catch {
+    return null;
+  }
 };
 
 const ProjectCardContent = ({ project }: { project: Project }) => {
